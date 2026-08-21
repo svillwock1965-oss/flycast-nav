@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0A1929">
+<title>FLYCAST NAV</title>
+<style>
+  :root{
+    --navy:#0A1929;
+    --navy-2:#0F2438;
+    --panel:#122A40;
+    --line:#1F3A52;
+    --amber:#C87A00;
+    --amber-bright:#E89A2C;
+    --white:#F2F2F2;
+    --grey:#7C93A3;
+    --green:#3FA34D;
+    --yellow:#D9A62E;
+    --red:#C0392B;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{
+    margin:0; padding:0; height:100%;
+    background:var(--navy);
+    color:var(--white);
+    font-family:'Courier New', Consolas, monospace;
+    overscroll-behavior:none;
+    user-select:none;
+  }
+  #app{
+    display:flex; flex-direction:column;
+    min-height:100vh;
+    min-height:100dvh;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  /* ---------- SETUP SCREEN ---------- */
+  #setup{
+    flex:1; display:flex; flex-direction:column;
+    padding:20px; gap:14px;
+  }
+  #setup h1{
+    font-size:20px; letter-spacing:2px; color:var(--amber-bright);
+    margin:6px 0 2px 0; font-weight:700;
+  }
+  #setup .sub{ color:var(--grey); font-size:13px; margin-bottom:10px;}
+  .field-group{ display:flex; flex-direction:column; gap:6px; }
+  .field-group label{ font-size:12px; letter-spacing:1px; color:var(--grey); }
+  .field-group input{
+    background:var(--panel); border:1px solid var(--line); color:var(--white);
+    font-family:inherit; font-size:20px; padding:12px; border-radius:4px;
+  }
+  .field-group input:focus{ outline:2px solid var(--amber); }
+  .btn{
+    font-family:inherit; font-size:16px; letter-spacing:1px;
+    padding:16px; border-radius:4px; border:2px solid var(--amber);
+    background:transparent; color:var(--amber-bright);
+    font-weight:700; cursor:pointer;
+  }
+  .btn:active{ background:var(--amber); color:var(--navy); }
+  .btn-primary{ background:var(--amber); color:var(--navy); }
+  .btn-primary:active{ background:var(--amber-bright); }
+  .btn-big{ padding:20px; font-size:18px; }
+  #gpsStatus{ font-size:13px; color:var(--grey); min-height:18px; }
+  #setup .divider{ text-align:center; color:var(--grey); font-size:12px; letter-spacing:2px; margin:4px 0; }
+  #setupError{ color:var(--red); font-size:13px; min-height:16px; }
+
+  /* ---------- NAV SCREEN ---------- */
+  #nav{ display:none; flex:1; flex-direction:column; }
+  .zone{ border-bottom:1px solid var(--line); padding:12px 16px; }
+  .zone:last-child{ border-bottom:none; }
+
+  #zoneHdg{ text-align:center; padding:14px 16px 10px; }
+  #zoneHdg .label{ font-size:13px; letter-spacing:3px; color:var(--grey); }
+  #zoneHdg .value{ font-size:64px; font-weight:700; color:var(--amber-bright); line-height:1.05; }
+  #zoneHdg .note{ font-size:12px; color:var(--grey); }
+
+  #ringWrap{ display:flex; justify-content:center; align-items:center; padding:6px 0 10px; }
+  svg{ display:block; }
+
+  #zoneCross{ display:flex; flex-direction:column; align-items:center; gap:4px; }
+  #crossBar{ width:100%; max-width:340px; display:flex; align-items:center; gap:8px; }
+  #crossTrack{ flex:1; height:6px; background:var(--line); border-radius:3px; position:relative; }
+  #crossDot{ position:absolute; top:50%; width:16px; height:16px; border-radius:50%; background:var(--amber-bright); transform:translate(-50%,-50%); transition:left .3s; }
+  #crossLabel{ font-size:15px; letter-spacing:1px; }
+
+  #zoneWind{ display:flex; justify-content:space-between; font-size:17px; }
+  #zoneWind .who{ color:var(--grey); font-size:12px; letter-spacing:1px; display:block; }
+
+  #zoneStatus{ display:flex; justify-content:space-between; align-items:center; }
+  #zoneStatus .col{ display:flex; flex-direction:column; }
+  #zoneStatus .who{ color:var(--grey); font-size:12px; letter-spacing:1px; }
+  #zoneStatus .val{ font-size:22px; font-weight:700; }
+  #timeHomeWrap{ display:flex; align-items:center; gap:6px; }
+  #dot{ width:14px; height:14px; border-radius:50%; display:inline-block; }
+
+  #recommendBar{
+    display:none; margin-top:8px; padding:10px; border-radius:4px;
+    background:rgba(192,57,43,0.15); border:1px solid var(--red); color:#FF8A75;
+    font-size:14px; font-weight:700; letter-spacing:1px; text-align:center;
+  }
+
+  #landingBtn{
+    margin:10px 16px 14px; padding:16px; border-radius:6px;
+    border:2px solid var(--red); background:transparent; color:#FF8A75;
+    font-family:inherit; font-weight:700; font-size:16px; letter-spacing:2px;
+  }
+  #landingBtn:active{ background:var(--red); color:var(--white); }
+
+  #staleWarn{
+    display:none; background:var(--yellow); color:var(--navy);
+    text-align:center; font-size:12px; padding:4px; letter-spacing:1px; font-weight:700;
+  }
+
+  /* ---------- LANDING NOW SCREEN ---------- */
+  #landingScreen{ display:none; flex:1; flex-direction:column; }
+  #resumeBtn{
+    margin:10px 16px 6px; padding:14px; border-radius:6px;
+    border:2px solid var(--grey); background:transparent; color:var(--grey);
+    font-family:inherit; font-weight:700; font-size:14px; letter-spacing:1px;
+  }
+  #resumeBtn:active{ background:var(--grey); color:var(--navy); }
+  .warnHead{
+    text-align:center; padding:16px; background:rgba(192,57,43,0.15);
+    border-bottom:1px solid var(--red);
+  }
+  .warnHead .big{ font-size:20px; font-weight:700; color:#FF8A75; letter-spacing:2px; }
+  .landHead{ text-align:center; padding:14px; }
+  .landHead .t1{ font-size:22px; font-weight:700; color:var(--amber-bright); }
+  .landHead .t2{ font-size:13px; color:var(--grey); margin-top:4px; }
+
+  footer{ text-align:center; font-size:10px; color:var(--line); padding:6px; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ SETUP SCREEN ============ -->
+  <div id="setup">
+    <h1>FLYCAST — NAV MODE SETUP</h1>
+    <div class="sub">Set your primary launch / landing zone once. This is stored on this phone only.</div>
+
+    <div class="field-group">
+      <label>LATITUDE</label>
+      <input id="latInput" type="text" inputmode="decimal" placeholder="e.g. 40.9243">
+    </div>
+    <div class="field-group">
+      <label>LONGITUDE</label>
+      <input id="lonInput" type="text" inputmode="decimal" placeholder="e.g. -81.6318">
+    </div>
+
+    <button class="btn" id="useGpsBtn">📍 USE MY CURRENT GPS POSITION</button>
+    <div id="gpsStatus"></div>
+
+    <div class="divider">— OR TYPE COORDINATES ABOVE —</div>
+
+    <div id="setupError"></div>
+    <button class="btn btn-primary btn-big" id="saveLzBtn">SAVE PRIMARY LZ &amp; START NAV</button>
+
+    <div class="sub" style="margin-top:10px;">
+      True airspeed is used for the wind-triangle heading correction. Set this from your own GPS ground-speed runs, not a spec sheet.
+    </div>
+    <div class="field-group">
+      <label>TRUE AIRSPEED (MPH)</label>
+      <input id="asInput" type="text" inputmode="decimal" placeholder="e.g. 26" value="26">
+    </div>
+    <div class="field-group">
+      <label>BATTERY: MINUTES OF POWER REMAINING RIGHT NOW</label>
+      <input id="battInput" type="text" inputmode="numeric" placeholder="e.g. 30" value="30">
+    </div>
+  </div>
+
+  <!-- ============ NAV SCREEN ============ -->
+  <div id="nav">
+    <div id="staleWarn">GPS SIGNAL STALE — LAST FIX <span id="staleAge">--</span></div>
+
+    <div class="zone" id="zoneHdg">
+      <div class="label">FLY HDG</div>
+      <div class="value" id="flyHdgVal">---°</div>
+      <div class="note">crab-corrected · steady wind only</div>
+    </div>
+
+    <div class="zone" id="ringWrap">
+      <svg id="ringSvg" width="300" height="300" viewBox="0 0 300 300"></svg>
+    </div>
+
+    <div class="zone" id="zoneCross">
+      <div id="crossBar">
+        <span style="color:var(--grey)">◄</span>
+        <div id="crossTrack"><div id="crossDot"></div></div>
+        <span style="color:var(--grey)">►</span>
+      </div>
+      <div id="crossLabel">-- ON COURSE --</div>
+    </div>
+
+    <div class="zone" id="zoneWind">
+      <div><span class="who">YOU</span><span id="windYou">--</span></div>
+      <div style="text-align:right;"><span class="who">LZ (FORECAST)</span><span id="windLz">--</span></div>
+    </div>
+
+    <div class="zone" id="zoneStatus">
+      <div class="col">
+        <span class="who">POWER LEFT</span>
+        <span class="val" id="powerVal">-- min</span>
+      </div>
+      <div class="col" style="align-items:flex-end;">
+        <span class="who">TIME HOME</span>
+        <div id="timeHomeWrap">
+          <span class="val" id="timeHomeVal">-- min</span>
+          <span id="dot"></span>
+        </div>
+      </div>
+    </div>
+    <div id="recommendBar"></div>
+
+    <button id="landingBtn">⚠ LANDING NOW</button>
+
+    <div class="zone" style="font-size:11px; color:var(--grey); display:flex; justify-content:space-between;">
+      <span id="distLabel">-- mi to LZ</span>
+      <span id="editLink" style="color:var(--amber-bright); text-decoration:underline;">EDIT LZ / SETTINGS</span>
+    </div>
+  </div>
+
+  <!-- ============ LANDING NOW SCREEN ============ -->
+  <div id="landingScreen">
+    <div class="warnHead"><div class="big">⚠ NO LZ IN RANGE</div></div>
+    <div class="landHead">
+      <div class="t1">LAND NOW</div>
+      <div class="t2">Find open ground under current position</div>
+    </div>
+    <div class="zone" id="ringWrap2" style="display:flex; justify-content:center;">
+      <svg id="ringSvg2" width="280" height="280" viewBox="0 0 280 280"></svg>
+    </div>
+    <div class="zone" id="zoneWind2">
+      <div><span class="who" style="display:block; color:var(--grey); font-size:12px;">WIND HERE</span><span id="windHere" style="font-size:20px;">--</span></div>
+    </div>
+    <div class="zone">
+      <span class="who" style="display:block; color:var(--grey); font-size:12px;">APPROACH HDG (LAND INTO WIND)</span>
+      <span id="approachHdg" style="font-size:36px; font-weight:700; color:var(--amber-bright);">---°</span>
+    </div>
+    <div class="zone">
+      <span class="who" style="display:block; color:var(--grey); font-size:12px;">POWER LEFT</span>
+      <span id="powerVal2" style="font-size:24px; font-weight:700;">-- min</span>
+    </div>
+    <button id="resumeBtn">RETURN TO NAV MODE</button>
+  </div>
+
+  <footer>FLYCAST NAV · v1 · local-only, no account, no tracking</footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- STORAGE ---------- */
+  var STORAGE_KEY = "flycast_nav_settings_v1";
+  function loadSettings(){
+    try{
+      var raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    }catch(e){ return null; }
+  }
+  function saveSettings(obj){
+    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(obj)); }catch(e){}
+  }
+
+  var settings = loadSettings();
+
+  /* ---------- DOM ---------- */
+  var setupEl = document.getElementById('setup');
+  var navEl = document.getElementById('nav');
+  var landingEl = document.getElementById('landingScreen');
+
+  var latInput = document.getElementById('latInput');
+  var lonInput = document.getElementById('lonInput');
+  var asInput = document.getElementById('asInput');
+  var battInput = document.getElementById('battInput');
+  var useGpsBtn = document.getElementById('useGpsBtn');
+  var gpsStatus = document.getElementById('gpsStatus');
+  var saveLzBtn = document.getElementById('saveLzBtn');
+  var setupError = document.getElementById('setupError');
+  var editLink = document.getElementById('editLink');
+  var landingBtn = document.getElementById('landingBtn');
+  var resumeBtn = document.getElementById('resumeBtn');
+  var staleWarn = document.getElementById('staleWarn');
+  var staleAge = document.getElementById('staleAge');
+
+  /* ---------- SETUP SCREEN LOGIC ---------- */
+  function showSetup(prefill){
+    setupEl.style.display = 'flex';
+    navEl.style.display = 'none';
+    landingEl.style.display = 'none';
+    if(prefill && settings){
+      latInput.value = settings.lzLat;
+      lonInput.value = settings.lzLon;
+      asInput.value = settings.airspeed || 26;
+      battInput.value = settings.battery || 30;
+    }
+  }
+
+  useGpsBtn.addEventListener('click', function(){
+    if(!navigator.geolocation){
+      gpsStatus.textContent = 'GPS not available on this device/browser.';
+      gpsStatus.style.color = 'var(--red)';
+      return;
+    }
+    gpsStatus.textContent = 'Getting position…';
+    gpsStatus.style.color = 'var(--grey)';
+    navigator.geolocation.getCurrentPosition(function(pos){
+      latInput.value = pos.coords.latitude.toFixed(5);
+      lonInput.value = pos.coords.longitude.toFixed(5);
+      gpsStatus.textContent = 'Position set from GPS (±' + Math.round(pos.coords.accuracy) + 'm accuracy).';
+      gpsStatus.style.color = 'var(--green)';
+    }, function(err){
+      gpsStatus.textContent = 'Could not get GPS position: ' + err.message;
+      gpsStatus.style.color = 'var(--red)';
+    }, { enableHighAccuracy:true, timeout:15000, maximumAge:0 });
+  });
+
+  saveLzBtn.addEventListener('click', function(){
+    var lat = parseFloat(latInput.value);
+    var lon = parseFloat(lonInput.value);
+    var asp = parseFloat(asInput.value);
+    var batt = parseFloat(battInput.value);
+    setupError.textContent = '';
+    if(isNaN(lat) || lat < -90 || lat > 90){
+      setupError.textContent = 'Latitude must be a number between -90 and 90.';
+      return;
+    }
+    if(isNaN(lon) || lon < -180 || lon > 180){
+      setupError.textContent = 'Longitude must be a number between -180 and 180.';
+      return;
+    }
+    if(isNaN(asp) || asp <= 0){
+      setupError.textContent = 'True airspeed must be a positive number.';
+      return;
+    }
+    if(isNaN(batt) || batt < 0){
+      setupError.textContent = 'Battery minutes must be a positive number.';
+      return;
+    }
+    settings = { lzLat:lat, lzLon:lon, airspeed:asp, battery:batt };
+    saveSettings(settings);
+    startNav();
+  });
+
+  editLink.addEventListener('click', function(){
+    stopTracking();
+    showSetup(true);
+  });
+
+  /* ---------- MATH HELPERS ---------- */
+  var R_EARTH_MI = 3958.8;
+  function toRad(d){ return d * Math.PI / 180; }
+  function toDeg(r){ return r * 180 / Math.PI; }
+  function norm360(d){ return ((d % 360) + 360) % 360; }
+
+  function haversineDist(lat1, lon1, lat2, lon2){
+    var dLat = toRad(lat2-lat1);
+    var dLon = toRad(lon2-lon1);
+    var a = Math.sin(dLat/2)*Math.sin(dLat/2) +
+            Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*
+            Math.sin(dLon/2)*Math.sin(dLon/2);
+    var c = 2*Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    return R_EARTH_MI * c;
+  }
+
+  function bearing(lat1, lon1, lat2, lon2){
+    var y = Math.sin(toRad(lon2-lon1)) * Math.cos(toRad(lat2));
+    var x = Math.cos(toRad(lat1))*Math.sin(toRad(lat2)) -
+            Math.sin(toRad(lat1))*Math.cos(toRad(lat2))*Math.cos(toRad(lon2-lon1));
+    return norm360(toDeg(Math.atan2(y, x)));
+  }
+
+  // Wind triangle: given course (deg TO fly), wind FROM direction+speed, airspeed
+  // returns { heading, groundspeed, wca }
+  function windTriangle(courseDeg, windFromDeg, windSpeed, airspeed){
+    // wind blows TOWARD (windFromDeg+180)
+    var windToDeg = norm360(windFromDeg + 180);
+    // angle between wind-to vector and course
+    var courseRad = toRad(courseDeg);
+    var windToRad = toRad(windToDeg);
+    // Wind correction angle via standard formula using angle between course and wind FROM direction
+    var relWind = toRad(norm360(windFromDeg - courseDeg));
+    var crosswind = windSpeed * Math.sin(relWind);
+    var headwind = windSpeed * Math.cos(relWind);
+    var wcaRad = 0;
+    var ratio = crosswind / airspeed;
+    if(ratio > 1) ratio = 1;
+    if(ratio < -1) ratio = -1;
+    wcaRad = Math.asin(ratio);
+    var wcaDeg = toDeg(wcaRad);
+    // If wind is crossing from the right (positive relWind sin), must correct heading into it
+    var heading = norm360(courseDeg + wcaDeg);
+    var groundspeed = airspeed * Math.cos(wcaRad) - headwind;
+    return { heading: heading, groundspeed: Math.max(groundspeed, 1), wca: wcaDeg, headwind: headwind, crosswind: crosswind };
+  }
+
+  function compassAbbr(deg){
+    var dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+    return dirs[Math.round(norm360(deg)/22.5) % 16];
+  }
+
+  /* ---------- STATE ---------- */
+  var state = {
+    myLat:null, myLon:null, myAccuracy:null, lastFixTime:null,
+    myHeadingFromMovement:null,
+    windSteady:{dir:0, speed:0}, windGust:0,
+    windLz:{dir:0, speed:0, gust:0},
+    windFetchedAt:0,
+    landingMode:false
+  };
+
+  var watchId = null;
+  var lastPosForHeading = null;
+
+  function startTracking(){
+    if(!navigator.geolocation) return;
+    watchId = navigator.geolocation.watchPosition(function(pos){
+      var lat = pos.coords.latitude, lon = pos.coords.longitude;
+      if(state.myLat !== null && state.myLon !== null){
+        var d = haversineDist(state.myLat, state.myLon, lat, lon);
+        if(d > 0.005){ // moved more than ~26ft, update inferred heading
+          state.myHeadingFromMovement = bearing(state.myLat, state.myLon, lat, lon);
+        }
+      }
+      state.myLat = lat; state.myLon = lon;
+      state.myAccuracy = pos.coords.accuracy;
+      state.lastFixTime = Date.now();
+      if(pos.coords.heading !== null && !isNaN(pos.coords.heading)){
+        state.myHeadingFromMovement = pos.coords.heading;
+      }
+      render();
+    }, function(err){
+      console.warn('GPS watch error', err);
+    }, { enableHighAccuracy:true, maximumAge:2000, timeout:20000 });
+  }
+
+  function stopTracking(){
+    if(watchId !== null && navigator.geolocation){
+      navigator.geolocation.clearWatch(watchId);
+      watchId = null;
+    }
+  }
+
+  /* ---------- WIND FETCH (Open-Meteo) ---------- */
+  function fetchWind(lat, lon){
+    var url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat +
+      "&longitude=" + lon +
+      "&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=mph";
+    return fetch(url).then(function(r){ return r.json(); }).then(function(data){
+      if(data && data.current){
+        return {
+          dir: data.current.wind_direction_10m,
+          speed: data.current.wind_speed_10m,
+          gust: data.current.wind_gusts_10m
+        };
+      }
+      return null;
+    }).catch(function(e){ console.warn('wind fetch failed', e); return null; });
+  }
+
+  function refreshWind(){
+    if(state.myLat === null) return;
+    fetchWind(state.myLat, state.myLon).then(function(w){
+      if(w){
+        state.windSteady = { dir:w.dir, speed:w.speed };
+        state.windGust = w.gust;
+        state.windFetchedAt = Date.now();
+        render();
+      }
+    });
+    if(settings){
+      fetchWind(settings.lzLat, settings.lzLon).then(function(w){
+        if(w){
+          state.windLz = { dir:w.dir, speed:w.speed, gust:w.gust };
+          render();
+        }
+      });
+    }
+  }
+
+  /* ---------- RING DRAWING ---------- */
+  function drawRing(svg, size, myHeading, lzBearing, showLz, lzDist, landIntoWindHdg){
+    var c = size/2, radius = size/2 - 30;
+    var ns = "http://www.w3.org/2000/svg";
+    while(svg.firstChild) svg.removeChild(svg.firstChild);
+
+    function addEl(tag, attrs){
+      var el = document.createElementNS(ns, tag);
+      for(var k in attrs) el.setAttribute(k, attrs[k]);
+      svg.appendChild(el);
+      return el;
+    }
+
+    // outer ring
+    addEl('circle', { cx:c, cy:c, r:radius, fill:'none', stroke:'#1F3A52', 'stroke-width':2 });
+
+    // degree ticks + labels (0/90/180/270 + intercardinal light ticks)
+    var majors = [0,90,180,270];
+    var labels = {0:'N',90:'E',180:'S',270:'W'};
+    for(var deg=0; deg<360; deg+=45){
+      var rad = toRad(deg - 90); // 0deg = up
+      var isMajor = majors.indexOf(deg) !== -1;
+      var r1 = radius, r2 = radius - (isMajor?14:8);
+      var x1 = c + r1*Math.cos(rad), y1 = c + r1*Math.sin(rad);
+      var x2 = c + r2*Math.cos(rad), y2 = c + r2*Math.sin(rad);
+      addEl('line', { x1:x1,y1:y1,x2:x2,y2:y2, stroke: isMajor ? '#C87A00':'#3a5570', 'stroke-width': isMajor?2:1 });
+      var lr = radius + (isMajor? 20:16);
+      var lx = c + lr*Math.cos(rad), ly = c + lr*Math.sin(rad);
+      var txt = addEl('text', { x:lx, y:ly+4, 'text-anchor':'middle', fill: isMajor? '#E89A2C':'#7C93A3', 'font-size': isMajor?13:10, 'font-family':'Consolas, monospace' });
+      txt.textContent = isMajor ? labels[deg] : deg;
+    }
+
+    // crosshair
+    addEl('line', { x1:c-radius, y1:c, x2:c+radius, y2:c, stroke:'#1F3A52', 'stroke-width':1 });
+    addEl('line', { x1:c, y1:c-radius, x2:c, y2:c+radius, stroke:'#1F3A52', 'stroke-width':1 });
+
+    // LZ marker
+    if(showLz && lzBearing !== null){
+      var lzRad = toRad(lzBearing - 90);
+      var lzR = radius - 22;
+      var lx = c + lzR*Math.cos(lzRad), ly = c + lzR*Math.sin(lzRad);
+      addEl('polygon', {
+        points: (lx)+","+(ly-10)+" "+(lx-8)+","+(ly+7)+" "+(lx+8)+","+(ly+7),
+        fill:'#E89A2C', stroke:'#0A1929', 'stroke-width':1
+      });
+      var dtxt = addEl('text', { x:lx, y:ly+24, 'text-anchor':'middle', fill:'#E89A2C', 'font-size':11, 'font-family':'Consolas, monospace', 'font-weight':'bold' });
+      dtxt.textContent = lzDist !== null ? lzDist.toFixed(1)+' mi' : '';
+
+      // land-into-wind arrow on the LZ marker
+      if(landIntoWindHdg !== null && !isNaN(landIntoWindHdg)){
+        var aRad = toRad(landIntoWindHdg - 90);
+        var ax = lx + 16*Math.cos(aRad), ay = ly - 16*Math.sin(aRad) - 6;
+        var bx = lx - 16*Math.cos(aRad) + 0, by = ly + 16*Math.sin(aRad) - 6;
+      }
+    }
+
+    // pilot dot + heading arrow
+    addEl('circle', { cx:c, cy:c, r:6, fill:'#F2F2F2' });
+    if(myHeading !== null && !isNaN(myHeading)){
+      var hRad = toRad(myHeading - 90);
+      var hx = c + 26*Math.cos(hRad), hy = c + 26*Math.sin(hRad);
+      addEl('line', { x1:c, y1:c, x2:hx, y2:hy, stroke:'#F2F2F2', 'stroke-width':3 });
+      addEl('circle', { cx:hx, cy:hy, r:3, fill:'#F2F2F2' });
+    }
+  }
+
+  /* ---------- MAIN RENDER ---------- */
+  var domCache = {
+    flyHdgVal: document.getElementById('flyHdgVal'),
+    crossLabel: document.getElementById('crossLabel'),
+    crossDot: document.getElementById('crossDot'),
+    windYou: document.getElementById('windYou'),
+    windLz: document.getElementById('windLz'),
+    powerVal: document.getElementById('powerVal'),
+    timeHomeVal: document.getElementById('timeHomeVal'),
+    dot: document.getElementById('dot'),
+    recommendBar: document.getElementById('recommendBar'),
+    distLabel: document.getElementById('distLabel'),
+    ringSvg: document.getElementById('ringSvg'),
+    windHere: document.getElementById('windHere'),
+    approachHdg: document.getElementById('approachHdg'),
+    powerVal2: document.getElementById('powerVal2'),
+    ringSvg2: document.getElementById('ringSvg2')
+  };
+
+  var powerRemaining = null; // countdown from settings.battery, decremented by elapsed time
+  var powerStartTime = null;
+
+  function render(){
+    if(!settings || state.myLat === null) return;
+
+    // GPS staleness check
+    if(state.lastFixTime){
+      var ageSec = (Date.now() - state.lastFixTime) / 1000;
+      if(ageSec > 30){
+        staleWarn.style.display = 'block';
+        staleAge.textContent = Math.round(ageSec) + 's ago';
+      } else {
+        staleWarn.style.display = 'none';
+      }
+    }
+
+    var course = bearing(state.myLat, state.myLon, settings.lzLat, settings.lzLon);
+    var dist = haversineDist(state.myLat, state.myLon, settings.lzLat, settings.lzLon);
+
+    var wt = windTriangle(course, state.windSteady.dir, state.windSteady.speed, settings.airspeed);
+    domCache.flyHdgVal.textContent = Math.round(wt.heading) + '°';
+
+    // crosstrack: perpendicular distance from straight-line course using actual movement heading
+    var crossMeters = 0;
+    if(state.myHeadingFromMovement !== null){
+      var trackErr = norm360(state.myHeadingFromMovement - course);
+      if(trackErr > 180) trackErr -= 360;
+      // approximate cross-track using small-angle: dist * sin(error), converted to meters, capped visually
+      var crossMi = dist * Math.sin(toRad(trackErr));
+      crossMeters = crossMi * 1609.34;
+    }
+    var crossAbs = Math.min(Math.abs(crossMeters), 200);
+    var pct = 50 + (crossMeters >= 0 ? 1 : -1) * (crossAbs/200)*45;
+    domCache.crossDot.style.left = pct + '%';
+    if(Math.abs(crossMeters) < 15){
+      domCache.crossLabel.textContent = 'ON COURSE';
+    } else {
+      domCache.crossLabel.textContent = Math.round(Math.abs(crossMeters)) + 'm ' + (crossMeters > 0 ? 'RIGHT' : 'LEFT');
+    }
+
+    // wind readouts
+    domCache.windYou.textContent = compassAbbr(state.windSteady.dir) + ' ' + Math.round(state.windSteady.speed) + ' G' + Math.round(state.windGust||state.windSteady.speed);
+    domCache.windLz.textContent = compassAbbr(state.windLz.dir) + ' ' + Math.round(state.windLz.speed) + ' G' + Math.round(state.windLz.gust||state.windLz.speed);
+
+    // power countdown
+    if(powerStartTime === null){
+      powerStartTime = Date.now();
+      powerRemaining = settings.battery;
+    }
+    var elapsedMin = (Date.now() - powerStartTime)/60000;
+    var currentPower = Math.max(settings.battery - elapsedMin, 0);
+    domCache.powerVal.textContent = currentPower.toFixed(1) + ' min';
+    domCache.powerVal2.textContent = currentPower.toFixed(1) + ' min';
+
+    // time home = distance / groundspeed
+    var timeHomeMin = (dist / wt.groundspeed) * 60;
+    domCache.timeHomeVal.textContent = timeHomeMin.toFixed(1) + ' min';
+
+    var margin = currentPower - timeHomeMin;
+    var dotColor, recommend = false;
+    if(margin > 5){ dotColor = 'var(--green)'; }
+    else if(margin > 0){ dotColor = 'var(--yellow)'; }
+    else { dotColor = 'var(--red)'; recommend = true; }
+    domCache.dot.style.background = dotColor;
+
+    if(recommend){
+      domCache.recommendBar.style.display = 'block';
+      domCache.recommendBar.textContent = "CAN'T MAKE PRIMARY LZ — CONSIDER LANDING NOW";
+    } else {
+      domCache.recommendBar.style.display = 'none';
+    }
+
+    domCache.distLabel.textContent = dist.toFixed(2) + ' mi to LZ · course ' + Math.round(course) + '°';
+
+    // land-into-wind heading at LZ = wind FROM direction (land facing into it)
+    var lzLandHdg = state.windLz.dir;
+
+    drawRing(domCache.ringSvg, 300, state.myHeadingFromMovement, course, true, dist, lzLandHdg);
+
+    // landing screen data
+    domCache.windHere.textContent = compassAbbr(state.windSteady.dir) + ' ' + Math.round(state.windSteady.speed) + ' G' + Math.round(state.windGust||state.windSteady.speed);
+    domCache.approachHdg.textContent = Math.round(state.windSteady.dir) + '°';
+    drawRing(domCache.ringSvg2, 280, state.myHeadingFromMovement, null, false, null, null);
+  }
+
+  /* ---------- MODE SWITCHING ---------- */
+  landingBtn.addEventListener('click', function(){
+    navEl.style.display = 'none';
+    landingEl.style.display = 'flex';
+  });
+  resumeBtn.addEventListener('click', function(){
+    landingEl.style.display = 'none';
+    navEl.style.display = 'flex';
+  });
+
+  function startNav(){
+    setupEl.style.display = 'none';
+    navEl.style.display = 'flex';
+    landingEl.style.display = 'none';
+    powerStartTime = null;
+    startTracking();
+    refreshWind();
+    setInterval(refreshWind, 5 * 60 * 1000); // refresh wind every 5 min
+    setInterval(render, 1000);
+  }
+
+  /* ---------- BOOT ---------- */
+  if(settings){
+    startNav();
+  } else {
+    showSetup(false);
+  }
+
+})();
+</script>
+</body>
+</html>
